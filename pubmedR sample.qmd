@@ -1,0 +1,112 @@
+---
+title: "PubmedR"
+author: "Haewon Lee"
+format: docx
+bibliography: lungcaRef.bib
+csl: journal-of-thoracic-oncology.csl
+editor: visual
+---
+
+## Package install and load
+
+```{r}
+library(pubmedR)
+library(rbibutils)
+library(magrittr)
+library(bibliometrix)
+library(bibtex)
+library(RefManageR)
+```
+
+## Query and check effectiveness
+
+```{r}
+# if you have got an API key
+api_key <- "your API key"
+
+# if you haven't got an API key
+api_key = NULL
+lungca.query <- "lung cancer[Title/Abstract] AND randomized[Title/Abstract] AND 2010:2025[DP]"
+pubmed.res <- pmQueryTotalCount(query = lungca.query, api_key = api_key)
+pubmed.res$total_count
+```
+
+Narrowing search queries
+
+```{r}
+lungca.query %>% paste("AND NSCLC[Title/Abstract]", collapse = "") -> lungca.query
+
+pubmed.res <- pmQueryTotalCount(query = lungca.query, api_key = api_key)
+pubmed.res$total_count
+
+lungca.query %>% paste("AND surgery[Title/Abstract]", collapse = "") -> lungca.query
+pubmed.res <- pmQueryTotalCount(query = lungca.query, api_key = api_key)
+pubmed.res$total_count
+```
+
+## Collection of document metadata
+
+```{r}
+pubmed.doc <- pmApiRequest(query = lungca.query, limit = pubmed.res$total_count )
+```
+
+## convert xml to data.frame
+
+```{r}
+pubmed.doc %>% pmApi2df() -> lungca.meta 
+lungca.meta %>% str
+lungca.meta %>% colnames %>% t %>% t
+```
+
+## Overview to the collection using bibliometrix
+
+```{r}
+lungca.meta %>% biblioAnalysis %>% summary
+```
+
+## BibLaTeX 에 적용하기
+
+### Package RefManageR
+
+RefManageR package를 이용하면 BibTeX, BibLaTeX를 편하게 이용할 수 있다.
+
+```{r}
+bib <- BibEntry(bibtype="Article", key = "barry1996", date = "1996-08",
+          title = "A Diagnostic to Assess the Fit of a Variogram to Spatial Data",
+          author = "Ronald Barry", journaltitle = "Journal of Statistical Software",
+          volume = 1, number = 1)
+bib                  ## BibTeX format
+bib %>% toBiblatex   ## BibLaTeX format
+```
+
+RefManageR의 Pubmed download 명령은 ReadPubMed
+
+```{r}
+lungca.pm <- ReadPubMed(lungca.query, database="PubMed", retmax=200)
+lungca.pm2 <- ReadPubMed(lungca.query, database="PubMed", retmax=200, retstart=201)
+lungca.pm3 <- ReadPubMed(lungca.query, database="PubMed", retmax=200, retstart=401)
+lungca.pmt <- lungca.pm + lungca.pm2 + lungca.pm3
+lungca.pmt %>% class
+lungca.pmt %>% length
+lungca.pmt %>% .[[ 401:402 ]]
+lungca.pmt %>% .[[ 401:402 ]] %>% toBiblatex
+```
+
+\*.bib file 형식으로 저장 (biblatex format 여부를 결정)
+
+```{r}
+WriteBib(lungca.pmt, file="lungcaRef.bib", biblatex = TRUE)
+```
+
+## Sample Text
+
+lung cancer 논문작성
+
+non-small cell lung cancer receiving neoadjuvant chemoimmunotherapy versus chemotherapy 에 대한 논문[@aburaki2024surgical]에 따르면 ..
+
+기타 여러 논문에서 [@ji2025neoadjuvant; @mitsudomi2024neoadjuvant; @mitsudomi2025surgical] neoadjuvant therapy의 임상시험 결과를 보고하였다.
+
+## Reference
+
+::: {#refs}
+:::
